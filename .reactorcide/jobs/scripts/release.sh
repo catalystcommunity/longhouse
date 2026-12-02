@@ -17,26 +17,12 @@ if [ "${REACTORCIDE_WORKER_MODE:-remote}" = "local" ] && [ -z "${SKIP_GITHUB:-}"
 fi
 
 # -------------------------------------------------------------------
-# 0. Configure git auth + land on main. semver-tags pushes the new
-#    tag itself, so the credential needs to be on `origin` *before*
-#    we call it. runnerlib checks the source out at a specific SHA
-#    (detached HEAD), so we also fetch + checkout origin/main so the
-#    eventual `git push` has an upstream branch to push to.
-#    SKIP_GITHUB=true leaves both alone — run-local uses whatever the
-#    working tree already has.
-# -------------------------------------------------------------------
-if [ "${SKIP_GITHUB:-false}" = "true" ]; then
-  echo "=== SKIP_GITHUB=true: leaving git auth + branch state alone ==="
-else
-  git config user.name "Catalyst Community (automation)"
-  git config user.email "automation@catalystcommunity.dev"
-  git remote set-url origin "https://x-access-token:${GITHUB_PAT}@github.com/${REACTORCIDE_REPO}.git"
-  echo "=== Aligning to origin/main ==="
-  git fetch origin main
-  git checkout -B main origin/main
+# Use the tested merge revision and grant Git writes to the release job.
+if [ "${SKIP_GITHUB:-false}" != true ]; then
+  . "$(dirname "$0")/release-git.sh"
+  prepare_release_git
 fi
 
-# -------------------------------------------------------------------
 # 1. Install semver-tags
 # -------------------------------------------------------------------
 echo "=== Installing semver-tags ${SEMVER_TAGS_VERSION} ==="
@@ -49,23 +35,30 @@ export PATH="/tmp:$PATH"
 # -------------------------------------------------------------------
 # 2. Determine version bump from conventional commits
 # -------------------------------------------------------------------
-echo "=== Running semver-tags ==="
-# Echo the full semver-tags output (including any push errors) before we
-# try to parse the JSON tail — silent failures here have masked release
-# breakage in the past.
-semver-tags run --output_json > /tmp/semver-output.txt 2>&1 || true
-cat /tmp/semver-output.txt
-OUTPUT=$(tail -1 /tmp/semver-output.txt)
+if [ -n "${existing_tag:-}" ]; then
+    NEW_TAG=$existing_tag
+else
+    semver-tags run --dry_run --output_json > /tmp/semver-output.txt
+    NEW_TAG=$(python3 - /tmp/semver-output.txt <<'END_PLAN'
+import json
+import re
+import sys
+from pathlib import Path
 
-NEW_TAG=$(echo "${OUTPUT}" | grep -o '"New_release_git_tag":"[^"]*"' | cut -d'"' -f4)
-PUBLISHED=$(echo "${OUTPUT}" | grep -o '"New_release_published":"[^"]*"' | cut -d'"' -f4)
-
-if [ "${PUBLISHED}" != "true" ]; then
-  echo "No new release needed."
-  exit 0
+lines = Path(sys.argv[1]).read_text().splitlines()
+plan = json.loads(lines[-1])
+if plan["New_release_published"] == "true":
+    tag = plan["New_release_git_tag"]
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise SystemExit("Unexpected release tag")
+    print(tag)
+END_PLAN
+)
 fi
-
-echo "=== New release: ${NEW_TAG} ==="
+if [ -z "$NEW_TAG" ]; then
+    echo "No new release needed."
+    exit 0
+fi
 VERSION="${NEW_TAG#v}"
 
 # -------------------------------------------------------------------
@@ -79,7 +72,7 @@ echo "${VERSION}" > version/VERSION.txt
 # the api is its own Go module and cannot embed a file outside its own tree.
 sed -i "s/^const version = .*/const version = \"${VERSION}\"/" api/cmd/cli.go
 
-# Commit the version bump (push requires GITHUB_PAT — CI only).
+# Commit the version bump (push requires the VCSStar writer — CI only).
 # Auth was already configured at the top of the script.
 if [ "${SKIP_GITHUB:-false}" = "true" ]; then
   echo "=== SKIP_GITHUB=true: skipping version-bump commit and push ==="
@@ -89,13 +82,9 @@ else
     echo "No version changes to commit"
   else
     git commit -m "ci: bump version to ${VERSION}"
-    # Be explicit about the refspec: `git checkout -B main origin/main`
-    # didn't set upstream tracking, so a bare `git push` fails with "no
-    # upstream". Letting set -e propagate this is intentional — if the
-    # bump can't land on main, the path-triggered build/deploy never
-    # fires, and a half-baked release (tag without main bump) is worse
-    # than a loud failure here.
-    git push origin HEAD:main
+  fi
+  if [ -z "${existing_tag:-}" ]; then
+    git push --atomic origin HEAD:refs/heads/main "$REACTORCIDE_SHA:refs/tags/$NEW_TAG"
   fi
 fi
 
@@ -138,11 +127,8 @@ else
   tar -xzf /tmp/gh.tar.gz -C /tmp
   export PATH="/tmp/gh_${GHCLI_VERSION}_linux_amd64/bin:$PATH"
 
-  GH_TOKEN="${GITHUB_PAT}" gh release create "${NEW_TAG}" \
-    --repo "${REACTORCIDE_REPO}" \
-    --title "${NEW_TAG}" \
-    --generate-notes \
-    ${RELEASE_DIR}/*
+  wait_for_github_tag "$NEW_TAG"
+  GH_TOKEN="$GITHUB_PAT" publish_github_assets "$NEW_TAG" "$RELEASE_DIR"/*
 
   echo "=== Released ${NEW_TAG} ==="
 fi
