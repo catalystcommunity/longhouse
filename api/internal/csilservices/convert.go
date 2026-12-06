@@ -17,7 +17,8 @@ import (
 // Optional CSIL fields use pointers; an empty string becomes nil.
 
 func ts(t time.Time) time.Time {
-	return t.UTC()
+	// The TypeScript client can decode only whole milliseconds.
+	return t.UTC().Truncate(time.Millisecond)
 }
 
 func tsPtr(t *time.Time) *time.Time {
