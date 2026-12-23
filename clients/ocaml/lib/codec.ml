@@ -408,7 +408,9 @@ and encode_begin_browser_login_response (v : begin_browser_login_response) : Cbo
     (List.filter_map
        (fun x -> x)
        [
-         Some (Cbor.Text "redirect_url", (Cbor.Text v.redirect_url));
+         (match v.username with Some csil_x -> Some (Cbor.Text "username", (Cbor.Text csil_x)) | None -> None);
+         Some (Cbor.Text "action_url", (Cbor.Text v.action_url));
+         Some (Cbor.Text "signed_request", (Cbor.Text v.signed_request));
        ])
 
 and encode_complete_request (v : complete_request) : Cbor.t =
@@ -1783,7 +1785,9 @@ and decode_begin_browser_login_response (csil_c : Cbor.t) : begin_browser_login_
       in
       ignore csil_req;
       {
-        redirect_url = (Cbor.to_text (csil_req "redirect_url"));
+        username = (match csil_field "username" with Some csil_v -> Some (Cbor.to_text csil_v) | None -> None);
+        action_url = (Cbor.to_text (csil_req "action_url"));
+        signed_request = (Cbor.to_text (csil_req "signed_request"));
       }
   | _ -> failwith "csilgen: expected map for begin_browser_login_response"
 

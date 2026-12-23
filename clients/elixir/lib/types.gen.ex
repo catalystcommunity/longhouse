@@ -2773,14 +2773,16 @@ end
 defmodule Csilgen.Generated.BeginBrowserLoginResponse do
   @moduledoc "Generated struct for the BeginBrowserLoginResponse type."
 
-  @enforce_keys [:redirect_url]
-  defstruct [:redirect_url]
+  @enforce_keys [:action_url, :signed_request]
+  defstruct [:action_url, :signed_request, :username]
 
   @type t :: %__MODULE__{
-          redirect_url: String.t()
+          action_url: String.t(),
+          signed_request: String.t(),
+          username: String.t() | nil
         }
 
-  @wire_keys [redirect_url: "redirect_url"]
+  @wire_keys [action_url: "action_url", signed_request: "signed_request", username: "username"]
   @doc "Maps struct field atoms to their verbatim CBOR wire keys."
   @spec wire_keys() :: keyword()
   def wire_keys, do: @wire_keys
@@ -2791,7 +2793,9 @@ defmodule Csilgen.Generated.BeginBrowserLoginResponse do
     {:map,
      Enum.reject(
        [
-         {{:text, "redirect_url"}, {:text, v.redirect_url}}
+         if(is_nil(v.username), do: nil, else: {{:text, "username"}, {:text, v.username}}),
+         {{:text, "action_url"}, {:text, v.action_url}},
+         {{:text, "signed_request"}, {:text, v.signed_request}}
        ],
        &is_nil/1
      )}
@@ -2805,8 +2809,14 @@ defmodule Csilgen.Generated.BeginBrowserLoginResponse do
     csil_fields = Map.new(csil_kvs)
 
     %__MODULE__{
-      redirect_url:
-        Csilgen.Generated.Cbor.to_text(Map.fetch!(csil_fields, {:text, "redirect_url"}))
+      username:
+        case Map.get(csil_fields, {:text, "username"}) do
+          nil -> nil
+          csil_v -> Csilgen.Generated.Cbor.to_text(csil_v)
+        end,
+      action_url: Csilgen.Generated.Cbor.to_text(Map.fetch!(csil_fields, {:text, "action_url"})),
+      signed_request:
+        Csilgen.Generated.Cbor.to_text(Map.fetch!(csil_fields, {:text, "signed_request"}))
     }
   end
 

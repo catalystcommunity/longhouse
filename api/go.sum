@@ -19,8 +19,8 @@ github.com/catalystcommunity/catalystcal/clients/go v0.3.2 h1:7WstuB3FHl9fGRN3OG
 github.com/catalystcommunity/catalystcal/clients/go v0.3.2/go.mod h1:xReCRnOUhP9ei8KE0oVMI60/LXooXdt2b8RxGYB3gao=
 github.com/catalystcommunity/csilgen/transports/go v0.0.0-20261125171933-73ba5ac55f74 h1:rKwYIKIuwNnALy9CXoE6JoIv6FrV79iJgncBcMLvB8Y=
 github.com/catalystcommunity/csilgen/transports/go v0.0.0-20261125171933-73ba5ac55f74/go.mod h1:7CdM6CycSuRgLJ1Qt8A10qJZlIIlvSZG8PfkU8s0fCM=
-github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261125192355-e7cfb3d61d89 h1:4w9YZUZ360QEdCvygcyUl9nXsWrWu3615OxVFIvHsHk=
-github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261125192355-e7cfb3d61d89/go.mod h1:pd0VHM0TvCR11tI+BJAVUgCGVLIJTd89nOQa96iOWsM=
+github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261223043149-4db0c9bfb941 h1:B5o15VPFkXKqsWCHt4owFjdMrt9YeoOqH21rX3ZTDvg=
+github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261223043149-4db0c9bfb941/go.mod h1:rJICuR1ZlpLjre1brvXx0jaDf0T6GCAtncSFWgyamwQ=
 github.com/catppuccin/go v0.2.0 h1:ktBeIrIP42b/8FGiScP9sgrWOss3lw0Z5SktRoithGA=
 github.com/catppuccin/go v0.2.0/go.mod h1:8IHJuMGaUUjQM82qBrGNBv7LFq6JI3NnQCF6MOlZjpc=
 github.com/charmbracelet/colorprofile v0.4.2 h1:BdSNuMjRbotnxHSfxy+PCSa4xAmz7szw70ktAtWRYrY=
@@ -51,6 +51,8 @@ github.com/clipperhouse/displaywidth v0.11.0 h1:lBc6kY44VFw+TDx4I8opi/EtL9m20WSE
 github.com/clipperhouse/displaywidth v0.11.0/go.mod h1:bkrFNkf81G8HyVqmKGxsPufD3JhNl3dSqnGhOoSD/o0=
 github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJv2v7Vk=
 github.com/clipperhouse/uax29/v2 v2.7.0/go.mod h1:EFJ2TJMRUaplDxHKj1qAEhCtQPW2tJSwu5BF98AuoVM=
+github.com/cloudflare/circl v1.6.5 h1:O64F26HEqNhznd/hrC5KZXVKYuKM2rx4deZDTc4ihQA=
+github.com/cloudflare/circl v1.6.5/go.mod h1:h5LNyxAc5nTue9DS5jT+48en2PSDYt3zdGnz5OstK6c=
 github.com/cockroachdb/apd v1.1.0 h1:3LFP3629v+1aKXU5Q37mxmRxX/pIu1nijXydLShEq5I=
 github.com/cockroachdb/apd v1.1.0/go.mod h1:8Sl8LxpKi29FqWXR16WEFZRNSz3SoPzUzeMeY4+DwBQ=
 github.com/coreos/go-systemd v0.0.0-20190321100706-95778dfbb74e/go.mod h1:F5haX7vjVVG0kc13fIWeqUViNPyEJxv/OmvnBo0Yme4=

@@ -537,8 +537,11 @@ data class BeginBrowserLoginRequest(
 
 /** BeginBrowserLoginResponse record. */
 data class BeginBrowserLoginResponse(
-    // wire key: redirect_url
-    val redirectUrl: String
+    // wire key: action_url
+    val actionUrl: String,
+    // wire key: signed_request
+    val signedRequest: String,
+    val username: String? = null
 )
 
 /** CompleteRequest record. */

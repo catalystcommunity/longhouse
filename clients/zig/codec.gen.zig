@@ -2748,17 +2748,36 @@ fn dec_BeginBrowserLoginRequest(alloc: std.mem.Allocator, m: Value, out: *types.
 }
 
 fn enc_BeginBrowserLoginResponse(out: *std.ArrayList(u8), v: *const types.BeginBrowserLoginResponse) CodecError!void {
-    try w_map_head(out, 1);
-    try w_text(out, "redirect_url");
-    try w_text(out, v.redirect_url);
+    var csil_n: usize = 2;
+    if (v.username != null) csil_n += 1;
+    try w_map_head(out, csil_n);
+    if (v.username) |csil_x| {
+        try w_text(out, "username");
+        try w_text(out, csil_x);
+    }
+    try w_text(out, "action_url");
+    try w_text(out, v.action_url);
+    try w_text(out, "signed_request");
+    try w_text(out, v.signed_request);
 }
 
 fn dec_BeginBrowserLoginResponse(alloc: std.mem.Allocator, m: Value, out: *types.BeginBrowserLoginResponse) CodecError!void {
     _ = alloc;
     if (m != .map) return error.WrongType;
     {
-        const csil_fv = try csil_required_field(m, "redirect_url");
-        out.redirect_url = try as_text(csil_fv);
+        if (mget(m, "username")) |csil_fv| {
+            out.username = try as_text(csil_fv);
+        } else {
+            out.username = null;
+        }
+    }
+    {
+        const csil_fv = try csil_required_field(m, "action_url");
+        out.action_url = try as_text(csil_fv);
+    }
+    {
+        const csil_fv = try csil_required_field(m, "signed_request");
+        out.signed_request = try as_text(csil_fv);
     }
 }
 

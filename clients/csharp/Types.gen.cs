@@ -739,8 +739,12 @@ public sealed record BeginBrowserLoginRequest
 
 public sealed record BeginBrowserLoginResponse
 {
-    // CBOR key: redirect_url
-    public required string RedirectUrl { get; init; }
+    // CBOR key: action_url
+    public required string ActionUrl { get; init; }
+    // CBOR key: signed_request
+    public required string SignedRequest { get; init; }
+    // CBOR key: username
+    public string? Username { get; init; }
 }
 
 public sealed record CompleteRequest

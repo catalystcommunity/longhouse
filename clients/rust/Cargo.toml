@@ -1,6 +1,6 @@
 [package]
 name = "longhouse-client"
-version = "0.16.3"
+version = "0.16.6"
 edition = "2021"
 
 [dependencies]

@@ -75,7 +75,7 @@ func loginService() (*AuthService, *loginStore, *loginResolver, *loginPKI) {
 	st := &loginStore{trusted: true}
 	r := &loginResolver{records: []string{"v=lk1 https=https://idp.example.com/prefix"}}
 	p := &loginPKI{}
-	return &AuthService{Store: st, PKI: p, LoginResolver: r, JWTSecret: []byte("test-secret"), IDPDomain: "home.example", RPDomain: "home.example", IDPURL: "https://home.example", CallbackURL: "https://app.example/auth/callback"}, st, r, p
+	return &AuthService{Store: st, PKI: p, LoginResolver: r, JWTSecret: []byte("test-secret"), IDPDomain: "home.example", RPDomain: "home.example", IDPURL: "https://home.example", CallbackURL: "https://app.example/api/v1/auth/callback"}, st, r, p
 }
 func loginContext(cookie *http.Cookie) context.Context {
 	r := httptest.NewRequest(http.MethodPost, "https://app.example/api/csil/v1/rpc", nil)
@@ -92,7 +92,7 @@ func beginLogin(t *testing.T, s *AuthService, login *string) (csil.BeginBrowserL
 		t.Fatal(err)
 	}
 	cookies := csilrpc.QueuedCookies(ctx)
-	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].Path != "/api" {
+	if len(cookies) != 1 || !cookies[0].HttpOnly || !cookies[0].Secure || cookies[0].SameSite != http.SameSiteNoneMode || cookies[0].Path != "/api" {
 		t.Fatalf("bad login cookie: %#v", cookies)
 	}
 	return resp, cookies[0]
@@ -107,18 +107,18 @@ func TestBrowserLoginDefaultAndExternal(t *testing.T) {
 			login = &v
 		}
 		resp, cookie := beginLogin(t, s, login)
-		u, err := url.Parse(resp.RedirectUrl)
+		u, err := url.Parse(resp.ActionUrl)
 		if err != nil {
 			t.Fatal(err)
 		}
 		domain := "home.example"
 		if external {
 			domain = "example.com"
-			if r.calls != 1 || u.Host != "idp.example.com" || u.Path != "/prefix/auth/authorize" || u.Query().Get("username") != "Foo+bar" {
-				t.Fatal(resp.RedirectUrl)
+			if r.calls != 1 || u.Host != "idp.example.com" || u.Path != "/prefix/auth/authorize" || resp.Username == nil || *resp.Username != "Foo+bar" {
+				t.Fatalf("%+v", resp)
 			}
-		} else if r.calls != 0 || u.Host != "home.example" || u.Query().Has("username") {
-			t.Fatal(resp.RedirectUrl)
+		} else if r.calls != 0 || u.Host != "home.example" || resp.Username != nil {
+			t.Fatalf("%+v", resp)
 		}
 		p.assertion = &linkkeys.Assertion{Domain: domain, Nonce: p.nonce, UserID: "user", Audience: s.RPDomain}
 		ctx := loginContext(cookie)

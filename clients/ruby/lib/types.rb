@@ -522,8 +522,14 @@ BeginBrowserLoginRequest = Data.define(:login) do
   end
 end
 
-# redirect_url [String]
-BeginBrowserLoginResponse = Data.define(:redirect_url)
+# action_url [String]
+# signed_request [String]
+# username [String]
+BeginBrowserLoginResponse = Data.define(:action_url, :signed_request, :username) do
+  def initialize(action_url:, signed_request:, username: nil)
+    super
+  end
+end
 
 # encrypted_token [String]
 CompleteRequest = Data.define(:encrypted_token)

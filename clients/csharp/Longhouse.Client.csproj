@@ -6,7 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <PackageId>Longhouse.Client</PackageId>
-    <Version>0.16.3</Version>
+    <Version>0.16.6</Version>
     <RootNamespace>Longhouse.Client</RootNamespace>
   </PropertyGroup>
 </Project>

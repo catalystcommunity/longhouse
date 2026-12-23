@@ -115,7 +115,7 @@ func TestKeysArePrivateAndEnrollmentProvesEachKey(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if req.SubjectUserId != "owner" || req.Purpose != lk.ApplicationKeyChallengePurposeAdd || req.KeyUsage != lk.KeyUsageSign || req.Algorithm != lk.KeyAlgorithmEd25519 {
+			if req.SubjectUserId != "owner" || req.Purpose != lk.ApplicationKeyChallengePurposeAdd || req.KeyUsage != lk.KeyUsageSign || req.Algorithm != rp.AlgorithmMlDsa65 {
 				t.Fatalf("wrong challenge %+v", req)
 			}
 			challenges++
@@ -144,7 +144,7 @@ func TestKeysArePrivateAndEnrollmentProvesEachKey(t *testing.T) {
 				if addition.SubjectDomain != "example.test" || addition.SubjectUserId != "owner" || addition.ApplicationId != "longhouse" || addition.InstanceId != "test" {
 					t.Fatal("proof is not bound to application identity")
 				}
-				if signed.PossessionProof == nil || !ed25519.Verify(ed25519.PublicKey(addition.PublicKey), rp.PossessionSignatureInput(signed.Addition), *signed.PossessionProof) {
+				if signed.PossessionProof == nil || rp.VerifySignature(addition.Algorithm, addition.PublicKey, rp.PossessionSignatureInput(signed.Addition), *signed.PossessionProof) != nil {
 					t.Fatal("invalid possession proof")
 				}
 			}

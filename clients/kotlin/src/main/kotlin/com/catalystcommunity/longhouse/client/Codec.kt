@@ -1533,7 +1533,9 @@ fun beginBrowserLoginRequestFromCbor(bytes: ByteArray): BeginBrowserLoginRequest
 /** The CBOR value tree for a BeginBrowserLoginResponse (deep, canonical key order). */
 fun BeginBrowserLoginResponse.toCborValue(): CborValue {
     val csilEntries = ArrayList<Pair<CborValue, CborValue>>()
-    csilEntries.add(CborValue.CText("redirect_url") to CborValue.CText(this.redirectUrl))
+    this.username?.let { csilV -> csilEntries.add(CborValue.CText("username") to CborValue.CText(csilV)) }
+    csilEntries.add(CborValue.CText("action_url") to CborValue.CText(this.actionUrl))
+    csilEntries.add(CborValue.CText("signed_request") to CborValue.CText(this.signedRequest))
     return CborValue.CMap(csilEntries)
 }
 
@@ -1542,8 +1544,10 @@ fun BeginBrowserLoginResponse.toCbor(): ByteArray = CsilCbor.encode(this.toCborV
 
 /** Reconstruct a BeginBrowserLoginResponse from a decoded CBOR value tree. */
 fun beginBrowserLoginResponseFromCborValue(cbor: CborValue): BeginBrowserLoginResponse {
-    val redirectUrl = CsilCbor.asText(CsilCbor.require(cbor, "redirect_url"))
-    return BeginBrowserLoginResponse(redirectUrl = redirectUrl)
+    val actionUrl = CsilCbor.asText(CsilCbor.require(cbor, "action_url"))
+    val signedRequest = CsilCbor.asText(CsilCbor.require(cbor, "signed_request"))
+    val username = CsilCbor.mapGet(cbor, "username")?.let { csilV -> CsilCbor.asText(csilV) }
+    return BeginBrowserLoginResponse(actionUrl = actionUrl, signedRequest = signedRequest, username = username)
 }
 
 /** Decode CSIL CBOR bytes into a BeginBrowserLoginResponse. */

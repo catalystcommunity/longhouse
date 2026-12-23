@@ -312,7 +312,7 @@ pub fn main() !void {
         const dg = try datagrams.decode_datagram(arena.allocator(), inbound);
         var resp: types.BeginBrowserLoginResponse = undefined;
         try codec_gen.decode_BeginBrowserLoginResponse(arena.allocator(), dg.payload, &resp);
-        std.debug.print("late response {s}\n", .{resp.redirect_url});
+        std.debug.print("late response {s}\n", .{resp.action_url});
     }
 }
 ```

@@ -1,4 +1,5 @@
 import { authClient } from '~/data/clients';
+import { submitLoginForm } from '~/lib/loginForm';
 import { el, live, When } from '~/ui/dom';
 import { cell, cleanup } from '~/ui/state';
 import { searchState } from '~/ui/router';
@@ -28,7 +29,7 @@ export const SignInPage = () => {
         try { localStorage.setItem(LOGIN_KEY, value); } catch { /* Storage is optional. */ }
       }
       const result = await authClient.beginBrowserLogin(useLogin ? { login: value } : {});
-      if (active) window.location.assign(result.redirectUrl);
+      if (active) submitLoginForm(result);
     } catch (e) {
       if (active) setError(e instanceof Error ? e.message : String(e));
     } finally {

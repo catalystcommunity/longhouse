@@ -312,7 +312,9 @@ pub const BeginBrowserLoginRequest = struct {
 
 /// BeginBrowserLoginResponse is a structured data type.
 pub const BeginBrowserLoginResponse = struct {
-    redirect_url: []const u8,
+    action_url: []const u8,
+    signed_request: []const u8,
+    username: ?[]const u8 = null,
 };
 
 /// CompleteRequest is a structured data type.

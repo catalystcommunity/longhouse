@@ -16,7 +16,7 @@ import (
 
 func calendarKeys(flags map[string]string) error {
 	if flags["help"] == "true" {
-		fmt.Println("longhouse application-keys --action=generate|ensure|enroll|renew --file=PATH\nGenerate: --domain=DOMAIN --user-id=UUID --instance-id=NAME [--application-id=longhouse]\nEnroll/renew: [--tcp-addr=HOST:PORT] [--fingerprints=FP[,FP]] (defaults to home-domain DNS)\nEnsure/enroll require --account-api-key-file=PATH (the owner's home-domain API key).\nInspect: --action=inspect --domain=DOMAIN --account-api-key-file=PATH (prints public account metadata).")
+		fmt.Println("longhouse application-keys --action=generate|ensure|enroll|renew|prepare-migration|migrate --file=PATH\nGenerate: --domain=DOMAIN --user-id=UUID --instance-id=NAME [--application-id=longhouse]\nEnroll/renew/migrate: [--tcp-addr=HOST:PORT] [--fingerprints=FP[,FP]] (defaults to home-domain DNS)\nEnsure/enroll require --account-api-key-file=PATH (the owner's home-domain API key).\nInspect: --action=inspect --domain=DOMAIN --account-api-key-file=PATH (prints public account metadata).\nMigrate Ed25519 keys to ML-DSA-65: run prepare-migration, store the file, run migrate, then store the file again.")
 		return nil
 	}
 	if flags["action"] == "inspect" {
@@ -46,10 +46,18 @@ func calendarKeys(flags map[string]string) error {
 		}
 		return bridge.GenerateKeys(path, cal.ApplicationRef{SubjectDomain: flags["domain"], SubjectUserId: flags["user-id"], ApplicationId: app}, flags["instance-id"])
 	}
-	if flags["action"] != "enroll" && flags["action"] != "ensure" && flags["action"] != "renew" {
-		return errors.New("--action must be inspect, generate, ensure, enroll, or renew")
+	readKeys := bridge.ReadKeys
+	switch flags["action"] {
+	case "prepare-migration":
+		_, err := bridge.PrepareMigration(path)
+		return err
+	case "migrate":
+		readKeys = bridge.ReadKeysForMigration
+	case "enroll", "ensure", "renew":
+	default:
+		return errors.New("--action must be inspect, generate, ensure, enroll, renew, prepare-migration, or migrate")
 	}
-	keys, err := bridge.ReadKeys(path)
+	keys, err := readKeys(path)
 	if err != nil {
 		return err
 	}
@@ -63,6 +71,9 @@ func calendarKeys(flags map[string]string) error {
 	transport, err := linkkeys.NewPinnedTransport(linkkeys.TCPConfig{Domain: keys.Application.SubjectDomain, Addr: flags["tcp-addr"], Fingerprints: strings.Split(flags["fingerprints"], ","), APIKey: credential})
 	if err != nil {
 		return err
+	}
+	if flags["action"] == "migrate" {
+		return bridge.MigrateKeys(context.Background(), transport, path)
 	}
 	if flags["action"] == "ensure" {
 		return bridge.EnsureKeys(context.Background(), transport, keys)

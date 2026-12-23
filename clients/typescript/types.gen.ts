@@ -376,7 +376,9 @@ export interface BeginBrowserLoginRequest {
 }
 
 export interface BeginBrowserLoginResponse {
-  redirectUrl: string;
+  actionUrl: string;
+  signedRequest: string;
+  username?: string;
 }
 
 export interface CompleteRequest {

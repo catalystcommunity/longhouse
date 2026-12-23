@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.catalystcommunity.longhouse.client"
-version = "0.16.3"
+version = "0.16.6"
 
 repositories {
     mavenCentral()

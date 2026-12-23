@@ -596,7 +596,9 @@ pub struct BeginBrowserLoginRequest {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BeginBrowserLoginResponse {
-    pub redirect_url: String,
+    pub action_url: String,
+    pub signed_request: String,
+    pub username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

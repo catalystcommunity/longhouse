@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"strings"
 	"time"
@@ -55,8 +54,11 @@ func buildActAsProvider() (actas.Provider, error) {
 	}
 	signers := make([]rp.ApplicationSigner, 0, len(keys.Keys))
 	for _, key := range keys.Keys {
-		seed, _ := base64.StdEncoding.DecodeString(key.Seed)
-		signers = append(signers, rp.ApplicationSigner{KeyID: key.KeyID, Algorithm: lk.KeyAlgorithmEd25519, PrivateKeyBytes: seed})
+		signer, _, err := key.Signer()
+		if err != nil {
+			return nil, fmt.Errorf("act-as keys: %w", err)
+		}
+		signers = append(signers, signer)
 	}
 	// Renew through the account's home domain. Reuse the configured endpoint
 	// only when the RP domain is also the application's home domain.

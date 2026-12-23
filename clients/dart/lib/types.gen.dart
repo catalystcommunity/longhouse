@@ -2907,35 +2907,49 @@ final class BeginBrowserLoginRequest {
 }
 
 final class BeginBrowserLoginResponse {
-  final String redirectUrl;
+  final String actionUrl;
+  final String signedRequest;
+  final String? username;
 
-  const BeginBrowserLoginResponse({required this.redirectUrl});
+  const BeginBrowserLoginResponse({
+    required this.actionUrl,
+    required this.signedRequest,
+    this.username,
+  });
 
   Map<String, Object?> toMap() {
     final map = <String, Object?>{};
-    map['redirect_url'] = redirectUrl;
+    map['action_url'] = actionUrl;
+    map['signed_request'] = signedRequest;
+    if (username != null) map['username'] = username;
     return map;
   }
 
   factory BeginBrowserLoginResponse.fromMap(Map<String, Object?> map) {
     return BeginBrowserLoginResponse(
-      redirectUrl: map['redirect_url'] as String,
+      actionUrl: map['action_url'] as String,
+      signedRequest: map['signed_request'] as String,
+      username: map['username'] as String?,
     );
   }
 
   @override
   bool operator ==(Object other) {
     if (other is! BeginBrowserLoginResponse) return false;
-    return redirectUrl == other.redirectUrl;
+    return actionUrl == other.actionUrl &&
+        signedRequest == other.signedRequest &&
+        username == other.username;
   }
 
   @override
-  int get hashCode => Object.hashAll([redirectUrl]);
+  int get hashCode => Object.hashAll([actionUrl, signedRequest, username]);
 
   /// The CBOR-encodable dynamic tree for this record (deep).
   Map<String, Object?> toCborValue() {
     final map = <String, Object?>{};
-    map['redirect_url'] = redirectUrl;
+    map['action_url'] = actionUrl;
+    map['signed_request'] = signedRequest;
+    if (username != null) map['username'] = username!;
     return map;
   }
 
@@ -2943,7 +2957,9 @@ final class BeginBrowserLoginResponse {
   factory BeginBrowserLoginResponse.fromCborValue(Object? cbor) {
     final map = cbor as Map;
     return BeginBrowserLoginResponse(
-      redirectUrl: map['redirect_url'] as String,
+      actionUrl: map['action_url'] as String,
+      signedRequest: map['signed_request'] as String,
+      username: map['username'] == null ? null : map['username'] as String,
     );
   }
 

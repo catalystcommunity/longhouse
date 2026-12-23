@@ -1857,14 +1857,24 @@ public final class CsilCbor {
     }
 
     static CborValue encBeginBrowserLoginResponse(BeginBrowserLoginResponse v) {
-        List<CborEntry> csilEntries = new ArrayList<>(1);
-        csilEntries.add(new CborEntry(new CborText("redirect_url"), new CborText(v.redirectUrl())));
+        List<CborEntry> csilEntries = new ArrayList<>(3);
+        if (v.username() != null) {
+            csilEntries.add(new CborEntry(new CborText("username"), new CborText(v.username())));
+        }
+        csilEntries.add(new CborEntry(new CborText("action_url"), new CborText(v.actionUrl())));
+        csilEntries.add(new CborEntry(new CborText("signed_request"), new CborText(v.signedRequest())));
         return new CborMap(csilEntries);
     }
 
     static BeginBrowserLoginResponse decBeginBrowserLoginResponse(CborValue csilRoot) {
-        String redirectUrl = asText(require(csilRoot, "redirect_url"));
-        return new BeginBrowserLoginResponse(redirectUrl);
+        String actionUrl = asText(require(csilRoot, "action_url"));
+        String signedRequest = asText(require(csilRoot, "signed_request"));
+        String username;
+        {
+            CborValue csilField = mapGet(csilRoot, "username");
+            username = csilField != null ? asText(csilField) : null;
+        }
+        return new BeginBrowserLoginResponse(actionUrl, signedRequest, username);
     }
 
     public static byte[] encodeBeginBrowserLoginResponse(BeginBrowserLoginResponse v) {

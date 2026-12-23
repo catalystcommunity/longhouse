@@ -21,7 +21,7 @@ func applicationKeysFixture(t *testing.T) (Keys, lk.GetApplicationKeysResponse) 
 		seed[0] = byte(i + 1)
 		key := Key{KeyID: string(rune('a' + i)), Seed: base64.StdEncoding.EncodeToString(seed)}
 		keys.Keys = append(keys.Keys, key)
-		_, pub, err := keySigner(key)
+		_, pub, err := key.Signer()
 		if err != nil {
 			t.Fatal(err)
 		}

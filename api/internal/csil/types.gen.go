@@ -492,7 +492,9 @@ type BeginBrowserLoginRequest struct {
 
 // BeginBrowserLoginResponse represents a structured data type
 type BeginBrowserLoginResponse struct {
-	RedirectUrl string `json:"redirect_url" yaml:"redirect_url"`
+	ActionUrl     string  `json:"action_url" yaml:"action_url"`
+	SignedRequest string  `json:"signed_request" yaml:"signed_request"`
+	Username      *string `json:"username,omitempty" yaml:"username,omitempty"`
 }
 
 // CompleteRequest represents a structured data type
