@@ -6,7 +6,7 @@ require (
 	charm.land/huh/v2 v2.0.3
 	github.com/catalystcommunity/catalystcal/clients/go v0.3.2
 	github.com/catalystcommunity/csilgen/transports/go v0.0.0-20261125171933-73ba5ac55f74 // csilgen/v0.3.3
-	github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261125192355-e7cfb3d61d89 // linkkeys/v0.16.11
+	github.com/catalystcommunity/linkkeys/sdks/regular-rp/go v0.0.0-20261223043149-4db0c9bfb941 // linkkeys/v0.17.0
 	github.com/catalystcommunity/longhouse/clients/go v0.0.0-00010101000000-000000000000
 	github.com/catalystcommunity/longhouse/coredb v0.0.0-00010101000000-000000000000
 	github.com/fxamacker/cbor/v2 v2.9.2
@@ -17,6 +17,8 @@ require (
 	gorm.io/driver/postgres v1.5.11
 	gorm.io/gorm v1.25.12
 )
+
+require github.com/cloudflare/circl v1.6.5
 
 require (
 	charm.land/bubbles/v2 v2.0.0 // indirect

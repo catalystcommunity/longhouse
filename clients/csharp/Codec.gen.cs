@@ -2132,17 +2132,26 @@ public static class Codec
     public static CborValue BeginBrowserLoginResponseToCborValue(BeginBrowserLoginResponse value)
     {
         var csilEntries = new System.Collections.Generic.List<(CborValue, CborValue)>();
-        csilEntries.Add((new CborValue.Text("redirect_url"), new CborValue.Text(value.RedirectUrl)));
+        if (value.Username is { } csilV0)
+        {
+            csilEntries.Add((new CborValue.Text("username"), new CborValue.Text(csilV0)));
+        }
+        csilEntries.Add((new CborValue.Text("action_url"), new CborValue.Text(value.ActionUrl)));
+        csilEntries.Add((new CborValue.Text("signed_request"), new CborValue.Text(value.SignedRequest)));
         return new CborValue.Map(csilEntries);
     }
 
     /// <summary>Reconstruct a BeginBrowserLoginResponse from a decoded CBOR value tree.</summary>
     public static BeginBrowserLoginResponse BeginBrowserLoginResponseFromCborValue(CborValue value)
     {
-        var csilField0 = Cbor.AsText(Cbor.Require(value, "redirect_url"));
+        var csilField0 = Cbor.AsText(Cbor.Require(value, "action_url"));
+        var csilField1 = Cbor.AsText(Cbor.Require(value, "signed_request"));
+        string? csilField2 = Cbor.MapGet(value, "username") is { } csilRaw2 ? Cbor.AsText(csilRaw2) : null;
         return new BeginBrowserLoginResponse
         {
-            RedirectUrl = csilField0,
+            ActionUrl = csilField0,
+            SignedRequest = csilField1,
+            Username = csilField2,
         };
     }
 

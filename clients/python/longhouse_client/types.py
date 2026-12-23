@@ -1244,18 +1244,24 @@ class BeginBrowserLoginRequest:
 
 @dataclass
 class BeginBrowserLoginResponse:
-    redirect_url: str
+    action_url: str
+    signed_request: str
+    username: Optional[str] = None
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
         result = {}
-        if hasattr(self, 'redirect_url') and self.redirect_url is not None:
-            result['redirect_url'] = self.redirect_url
+        if hasattr(self, 'action_url') and self.action_url is not None:
+            result['action_url'] = self.action_url
+        if hasattr(self, 'signed_request') and self.signed_request is not None:
+            result['signed_request'] = self.signed_request
+        if hasattr(self, 'username') and self.username is not None:
+            result['username'] = self.username
         return result
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> 'BeginBrowserLoginResponse':
         """Create instance from dictionary."""
-        return cls(redirect_url=data.get('redirect_url'))
+        return cls(action_url=data.get('action_url'), signed_request=data.get('signed_request'), username=data.get('username'))
 
     def to_json(self) -> str:
         """Convert to JSON string."""

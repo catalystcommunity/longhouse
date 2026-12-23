@@ -62,8 +62,13 @@ operator review. Longhouse refuses to retry it automatically.
 
 ## Application keys
 
+The catalystcal client library accepts only Ed25519 application keys. Do not
+migrate the calendar key file until catalystcal supports ML-DSA-65. LinkKeys
+refuses Ed25519 signatures after 2027-01-21. The `generate` action makes
+ML-DSA-65 keys, so a new calendar setup must also wait for that support.
+
 Generate a new key file outside the repository. The command creates three
-Ed25519 keys. It uses mode 0600 and refuses to replace an existing file.
+ML-DSA-65 keys. It uses mode 0600 and refuses to replace an existing file.
 
 ```sh
 longhouse calendar-keys --action=generate --file=/secure/longhouse-keys.json \
@@ -106,7 +111,7 @@ configured. Store the key file in an existing Kubernetes Secret. Set:
 | `catalystcal.existingSecret` | Secret with the private key file |
 | `catalystcal.keysKey` | Secret data key, default `keys.json` |
 | `catalystcal.homeTcpAddr` | Application home-domain TCP endpoint |
-| `catalystcal.homeFingerprints` | Pinned home-domain TLS fingerprints |
+| `catalystcal.homeFingerprints` | Pinned home-domain key fingerprints (`fp=` values) |
 
 The client also requires the existing LinkKeys RP TCP address, pinned
 fingerprints, RP API key, IDP domain, and IDP browser URL. The RP and the

@@ -3,7 +3,6 @@ package calendar
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -27,8 +26,12 @@ func GenerateKeys(path string, application cal.ApplicationRef, instance string) 
 		if err != nil {
 			return err
 		}
-		keys.Keys = append(keys.Keys, Key{KeyID: fmt.Sprintf("sign-%d", i+1), Seed: base64.StdEncoding.EncodeToString(seed[:])})
+		keys.Keys = append(keys.Keys, Key{KeyID: fmt.Sprintf("sign-%d", i+1), Algorithm: algorithmMlDsa65, Seed: base64.StdEncoding.EncodeToString(seed[:])})
 	}
+	return writeNewKeysFile(path, keys)
+}
+
+func writeNewKeysFile(path string, keys Keys) error {
 	b, err := json.MarshalIndent(keys, "", "  ")
 	if err != nil {
 		return err
@@ -43,7 +46,18 @@ func GenerateKeys(path string, application cal.ApplicationRef, instance string) 
 	}
 	return file.Sync()
 }
+
+// ReadKeys reads a complete key file: one instance with three signing keys.
 func ReadKeys(path string) (Keys, error) {
+	keys, err := ReadKeysForMigration(path)
+	if err == nil && len(keys.Keys) != 3 {
+		return keys, errors.New("calendar application requires an identity, instance and three keys")
+	}
+	return keys, err
+}
+
+// ReadKeysForMigration also accepts a file that holds the old and the new keys.
+func ReadKeysForMigration(path string) (Keys, error) {
 	var keys Keys
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -52,14 +66,13 @@ func ReadKeys(path string) (Keys, error) {
 	if err = json.Unmarshal(b, &keys); err != nil {
 		return keys, errors.New("invalid calendar application keys file")
 	}
-	if len(keys.Keys) != 3 || keys.Application.SubjectUserId == "" || keys.Application.SubjectDomain == "" || keys.Application.ApplicationId == "" || keys.InstanceID == "" {
+	if len(keys.Keys) == 0 || keys.Application.SubjectUserId == "" || keys.Application.SubjectDomain == "" || keys.Application.ApplicationId == "" || keys.InstanceID == "" {
 		return keys, errors.New("calendar application requires an identity, instance and three keys")
 	}
 	seen := map[string]bool{}
 	seeds := map[string]bool{}
 	for _, key := range keys.Keys {
-		seed, err := base64.StdEncoding.DecodeString(key.Seed)
-		if err != nil || len(seed) != ed25519.SeedSize || key.KeyID == "" || seen[key.KeyID] || seeds[key.Seed] {
+		if _, _, err := key.Signer(); err != nil || key.KeyID == "" || seen[key.KeyID] || seeds[key.Seed] {
 			return keys, errors.New("invalid or duplicate calendar application key")
 		}
 		seen[key.KeyID] = true
@@ -67,13 +80,33 @@ func ReadKeys(path string) (Keys, error) {
 	}
 	return keys, nil
 }
-func keySigner(key Key) (rp.ApplicationSigner, ed25519.PublicKey, error) {
-	seed, err := base64.StdEncoding.DecodeString(key.Seed)
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return rp.ApplicationSigner{}, nil, errors.New("invalid key seed")
+
+const (
+	algorithmEd25519 = "ed25519"
+	algorithmMlDsa65 = "ml_dsa_65"
+)
+
+// Signer returns the SDK signer and the public key of an application key.
+func (key Key) Signer() (rp.ApplicationSigner, []byte, error) {
+	var none rp.ApplicationSigner
+	decoded, err := base64.StdEncoding.DecodeString(key.Seed)
+	if err != nil || len(decoded) != 32 {
+		return none, nil, errors.New("invalid key seed")
 	}
-	private := ed25519.NewKeyFromSeed(seed)
-	return rp.ApplicationSigner{KeyID: key.KeyID, Algorithm: lk.KeyAlgorithmEd25519, PrivateKeyBytes: seed}, private.Public().(ed25519.PublicKey), nil
+	var algorithm lk.KeyAlgorithm
+	switch key.Algorithm {
+	case "", algorithmEd25519:
+		algorithm = lk.KeyAlgorithmEd25519
+	case algorithmMlDsa65:
+		algorithm = rp.AlgorithmMlDsa65
+	default:
+		return none, nil, errors.New("unknown key algorithm")
+	}
+	pub, err := rp.SigningPublicKey(algorithm, [32]byte(decoded))
+	if err != nil {
+		return none, nil, err
+	}
+	return rp.ApplicationSigner{KeyID: key.KeyID, Algorithm: algorithm, PrivateKeyBytes: decoded}, pub, nil
 }
 
 // Enroll sends possession proofs through the owner's authenticated account.
@@ -82,11 +115,11 @@ func Enroll(ctx context.Context, transport lk.Transport, keys Keys) error {
 	client := lk.NewApplicationKeysClient(transport)
 	signed := []lk.SignedApplicationKeyAddition{}
 	for _, key := range keys.Keys {
-		signer, pub, err := keySigner(key)
+		signer, pub, err := key.Signer()
 		if err != nil {
 			return err
 		}
-		challenge, err := client.StartKeyChallenge(ctx, lk.StartApplicationKeyChallengeRequest{SubjectUserId: keys.Application.SubjectUserId, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, Purpose: lk.ApplicationKeyChallengePurposeAdd, KeyUsage: lk.KeyUsageSign, Algorithm: lk.KeyAlgorithmEd25519, PublicKey: pub})
+		challenge, err := client.StartKeyChallenge(ctx, lk.StartApplicationKeyChallengeRequest{SubjectUserId: keys.Application.SubjectUserId, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, Purpose: lk.ApplicationKeyChallengePurposeAdd, KeyUsage: lk.KeyUsageSign, Algorithm: signer.Algorithm, PublicKey: pub})
 		if err != nil {
 			return err
 		}
@@ -94,7 +127,7 @@ func Enroll(ctx context.Context, transport lk.Transport, keys Keys) error {
 			return errors.New("home domain did not return a signing challenge")
 		}
 		now := time.Now().UTC().Truncate(time.Second)
-		addition, err := rp.SignAddition(lk.ApplicationKeyAddition{SubjectUserId: keys.Application.SubjectUserId, SubjectDomain: keys.Application.SubjectDomain, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, KeyId: key.KeyID, KeyUsage: lk.KeyUsageSign, Algorithm: lk.KeyAlgorithmEd25519, PublicKey: pub, Fingerprint: rp.Fingerprint(pub), RequestedKeyLifetimeSeconds: 365 * 24 * 60 * 60, ChallengeId: challenge.ChallengeId, Challenge: *challenge.Challenge, RequestedAt: now, ExpiresAt: challenge.ExpiresAt}, nil, &signer)
+		addition, err := rp.SignAddition(lk.ApplicationKeyAddition{SubjectUserId: keys.Application.SubjectUserId, SubjectDomain: keys.Application.SubjectDomain, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, KeyId: key.KeyID, KeyUsage: lk.KeyUsageSign, Algorithm: signer.Algorithm, PublicKey: pub, Fingerprint: rp.Fingerprint(pub), RequestedKeyLifetimeSeconds: 365 * 24 * 60 * 60, ChallengeId: challenge.ChallengeId, Challenge: *challenge.Challenge, RequestedAt: now, ExpiresAt: challenge.ExpiresAt}, nil, &signer)
 		if err != nil {
 			return err
 		}
@@ -112,11 +145,11 @@ func Enroll(ctx context.Context, transport lk.Transport, keys Keys) error {
 func RenewKeys(ctx context.Context, transport lk.Transport, keys Keys) error {
 	client := lk.NewApplicationKeysClient(transport)
 	for _, key := range keys.Keys {
-		signer, pub, err := keySigner(key)
+		signer, pub, err := key.Signer()
 		if err != nil {
 			return err
 		}
-		challenge, err := client.StartKeyChallenge(ctx, lk.StartApplicationKeyChallengeRequest{SubjectUserId: keys.Application.SubjectUserId, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, Purpose: lk.ApplicationKeyChallengePurposeRenew, KeyUsage: lk.KeyUsageSign, Algorithm: lk.KeyAlgorithmEd25519, PublicKey: pub})
+		challenge, err := client.StartKeyChallenge(ctx, lk.StartApplicationKeyChallengeRequest{SubjectUserId: keys.Application.SubjectUserId, ApplicationId: keys.Application.ApplicationId, InstanceId: keys.InstanceID, Purpose: lk.ApplicationKeyChallengePurposeRenew, KeyUsage: lk.KeyUsageSign, Algorithm: signer.Algorithm, PublicKey: pub})
 		if err != nil {
 			return err
 		}
@@ -180,7 +213,7 @@ func checkApplicationKeys(response lk.GetApplicationKeysResponse, keys Keys, cur
 		return errors.New("home domain returned another application identity")
 	}
 	for _, key := range keys.Keys {
-		_, pub, err := keySigner(key)
+		signer, pub, err := key.Signer()
 		if err != nil {
 			return err
 		}
@@ -198,7 +231,7 @@ func checkApplicationKeys(response lk.GetApplicationKeysResponse, keys Keys, cur
 			if attestation.KeyId != key.KeyID {
 				continue
 			}
-			if attestation.SubjectDomain != keys.Application.SubjectDomain || attestation.SubjectUserId != keys.Application.SubjectUserId || attestation.ApplicationId != keys.Application.ApplicationId || attestation.InstanceId != keys.InstanceID || attestation.Fingerprint != rp.Fingerprint(pub) || !bytes.Equal(attestation.PublicKey, pub) || attestation.KeyUsage != lk.KeyUsageSign || attestation.Algorithm != lk.KeyAlgorithmEd25519 {
+			if attestation.SubjectDomain != keys.Application.SubjectDomain || attestation.SubjectUserId != keys.Application.SubjectUserId || attestation.ApplicationId != keys.Application.ApplicationId || attestation.InstanceId != keys.InstanceID || attestation.Fingerprint != rp.Fingerprint(pub) || !bytes.Equal(attestation.PublicKey, pub) || attestation.KeyUsage != lk.KeyUsageSign || attestation.Algorithm != signer.Algorithm {
 				return errors.New("existing application keys differ; refusing a trust reset")
 			}
 			if current {

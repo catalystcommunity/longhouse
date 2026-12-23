@@ -2,28 +2,32 @@ import { cell, afterMount } from "~/ui/state";
 import { When, el, live } from "~/ui/dom";
 import { navigation, searchState } from "~/ui/router";
 /**
- * /auth/callback — the route the linkkeys IDP redirects the browser to after
- * authentication. It carries the sealed `encrypted_token` in the query. We
- * pass it to AuthService.Complete (the api decrypts + verifies, returns our
- * session token), stash the session, then redirect into the app. The session
- * token never travels in a URL — only the sealed IDP token does, and that's
- * safe (it's encrypted IDP↔RP).
+ * /auth/callback: the last step of a browser sign-in. The IDP posts the sealed
+ * token to the api, which completes the sign-in, sets the httpOnly session
+ * cookie, and sends the browser here. This page trades the cookie for a bearer
+ * and opens the app. No token is in a URL.
  */
-import { authClient } from "~/data/clients";
-import { finishLogin, takeAuthReturnTo } from "~/lib/session";
+import { completeBrowserLogin, takeAuthReturnTo } from "~/lib/session";
+
+const ERRORS: Record<string, string> = {
+    token: "The identity provider didn't return a token.",
+    rejected: "The sign-in expired or could not be verified. Start again.",
+    domain: "You can't sign in with that domain.",
+};
+const SERVICE_ERROR = "Could not complete the sign-in. Try again.";
+
 export const AuthCallback = () => {
     const [params] = searchState();
     const navigate = navigation();
     const [error, setError] = cell<string | null>(null);
     afterMount(async () => {
-        const token = params.encrypted_token;
-        if (typeof token !== "string" || token === "") {
-            setError("The identity provider didn't return a token.");
+        const code = params.error;
+        if (typeof code === "string") {
+            setError(ERRORS[code] ?? SERVICE_ERROR);
             return;
         }
         try {
-            const resp = await authClient.complete({ encryptedToken: token });
-            await finishLogin(resp);
+            await completeBrowserLogin();
             navigate(takeAuthReturnTo(), { replace: true });
         }
         catch (e) {

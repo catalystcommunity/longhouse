@@ -1323,16 +1323,23 @@ public struct BeginBrowserLoginRequest: Equatable, Sendable {
 
 /// BeginBrowserLoginResponse is a generated CSIL record type.
 public struct BeginBrowserLoginResponse: Equatable, Sendable {
-  /// wire key: redirect_url
-  public let redirectUrl: String
+  /// wire key: action_url
+  public let actionUrl: String
+  /// wire key: signed_request
+  public let signedRequest: String
+  public let username: String?
 
-  public init(redirectUrl: String) {
-    self.redirectUrl = redirectUrl
+  public init(actionUrl: String, signedRequest: String, username: String? = nil) {
+    self.actionUrl = actionUrl
+    self.signedRequest = signedRequest
+    self.username = username
   }
 
   /// CBOR wire keys (verbatim) keyed by Swift property name.
   public static let wireKeys: [String: String] = [
-    "redirectUrl": "redirect_url"
+    "actionUrl": "action_url",
+    "signedRequest": "signed_request",
+    "username": "username",
   ]
 }
 

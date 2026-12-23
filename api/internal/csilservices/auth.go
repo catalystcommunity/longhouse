@@ -235,7 +235,7 @@ func (s *AuthService) Complete(ctx context.Context, req csil.CompleteRequest) (c
 	if err != nil {
 		return csil.LoginResponse{}, csilrpc.Unauthorized("sign-in expired or was started in another browser; start again")
 	}
-	s.setLoginCookie(ctx, "", -1)
+	setCallbackCookie(ctx, browserLoginCookie, "", -1)
 	if err := s.checkLoginDomain(ctx, domain); err != nil {
 		return csil.LoginResponse{}, err
 	}

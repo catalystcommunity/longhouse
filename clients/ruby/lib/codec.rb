@@ -1312,7 +1312,9 @@ class BeginBrowserLoginResponse
 
   def csil_to_tree
     csil_map = {}
-    csil_map["redirect_url"] = redirect_url
+    csil_map["username"] = username unless username.nil?
+    csil_map["action_url"] = action_url
+    csil_map["signed_request"] = signed_request
     csil_map
   end
 
@@ -1323,7 +1325,9 @@ class BeginBrowserLoginResponse
   def self.csil_from_tree(node)
     CsilCbor.record_map(node, "BeginBrowserLoginResponse")
     new(
-      redirect_url: CsilCbor.dec_text(CsilCbor.required(node, "redirect_url"))
+      action_url: CsilCbor.dec_text(CsilCbor.required(node, "action_url")),
+      signed_request: CsilCbor.dec_text(CsilCbor.required(node, "signed_request")),
+      username: (node.key?("username") ? CsilCbor.dec_text(node["username"]) : nil)
     )
   end
 end

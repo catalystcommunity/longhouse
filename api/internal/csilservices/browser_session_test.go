@@ -288,3 +288,34 @@ func TestBrowserClientName(t *testing.T) {
 		}
 	}
 }
+
+// The IDP callback is a cross-site POST, so the browser does not send the
+// SameSite=Strict session cookie with it. A new sign-in must still end the
+// session that it replaces.
+func TestCallbackRevokesReplacedSession(t *testing.T) {
+	st := &fakeBrowserSessionStore{session: liveBrowserSession()}
+	svc := &AuthService{Store: st, PKI: &loginPKI{}, JWTSecret: []byte("secret"), IDPDomain: "home.example", IDPURL: "https://home.example", CallbackURL: "https://app.example/api/v1/auth/callback"}
+	begin := cookieContext("lh_bs_old")
+	if _, err := svc.BeginBrowserLogin(begin, csil.BeginBrowserLoginRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if st.revokedByHash != nil {
+		t.Fatal("starting a sign-in ended the current session")
+	}
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/auth/callback", nil)
+	for _, c := range csilrpc.QueuedCookies(begin) {
+		if c.Value == "lh_bs_old" {
+			t.Fatal("the session token is in a cross-site cookie")
+		}
+		if c.SameSite == http.SameSiteNoneMode {
+			r.AddCookie(c)
+		}
+	}
+	callback := csilrpc.WithHTTPRequest(context.Background(), r)
+	if _, _, err := svc.startBrowserSession(callback, "home.example", "user", "User", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(st.revokedByHash, hashSecret("lh_bs_old")) {
+		t.Fatal("the replaced session is still valid")
+	}
+}

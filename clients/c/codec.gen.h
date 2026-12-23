@@ -3180,10 +3180,17 @@ static inline int csilc_dec_BeginBrowserLoginRequest(const csilc_value *m, CsilC
 
 /* csilc_enc_BeginBrowserLoginResponse writes BeginBrowserLoginResponse as a canonical CBOR map. */
 static inline int csilc_enc_BeginBrowserLoginResponse(csilc_buf *b, const BeginBrowserLoginResponse *v) {
-    size_t csilc_n = 1;
+    size_t csilc_n = 2;
+    if (v->username) csilc_n++;
     if (csilc_w_map_head(b, csilc_n)) return -1;
-    if (csilc_w_text(b, "redirect_url", 12)) return -1;
-    if (csilc_w_text(b, (v->redirect_url), (v->redirect_url) ? strlen(v->redirect_url) : 0)) return -1;
+    if (v->username) {
+        if (csilc_w_text(b, "username", 8)) return -1;
+        if (csilc_w_text(b, (v->username), (v->username) ? strlen(v->username) : 0)) return -1;
+    }
+    if (csilc_w_text(b, "action_url", 10)) return -1;
+    if (csilc_w_text(b, (v->action_url), (v->action_url) ? strlen(v->action_url) : 0)) return -1;
+    if (csilc_w_text(b, "signed_request", 14)) return -1;
+    if (csilc_w_text(b, (v->signed_request), (v->signed_request) ? strlen(v->signed_request) : 0)) return -1;
     return 0;
 }
 
@@ -3192,8 +3199,12 @@ static inline int csilc_dec_BeginBrowserLoginResponse(const csilc_value *m, Csil
     (void)a;
     const csilc_value *csilc_f;
     if (!m || m->kind != CSILC_MAP || m->as.map.duplicate || m->as.map.long_key) return -1;
-    csilc_f = csilc_map_get(m, "redirect_url");
-    if (!csilc_get_text(csilc_f, &(out->redirect_url))) return -1;
+    csilc_f = csilc_map_get(m, "username");
+    out->username = (csilc_f && csilc_f->kind == CSILC_TEXT) ? (char *)csilc_f->as.bytes.ptr : NULL;
+    csilc_f = csilc_map_get(m, "action_url");
+    if (!csilc_get_text(csilc_f, &(out->action_url))) return -1;
+    csilc_f = csilc_map_get(m, "signed_request");
+    if (!csilc_get_text(csilc_f, &(out->signed_request))) return -1;
     return 0;
 }
 

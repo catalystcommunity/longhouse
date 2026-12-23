@@ -19,7 +19,7 @@ import (
 	lk "github.com/catalystcommunity/linkkeys/sdks/regular-rp/go/generated"
 )
 
-// Keys is stored in a mounted Secret. Seeds are base64-encoded Ed25519 seeds.
+// Keys is stored in a mounted Secret. Seeds are base64-encoded 32-byte seeds.
 type Keys struct {
 	Application cal.ApplicationRef `json:"application"`
 	InstanceID  string             `json:"instance_id"`
@@ -27,7 +27,10 @@ type Keys struct {
 }
 type Key struct {
 	KeyID string `json:"key_id"`
-	Seed  string `json:"seed"`
+	// Algorithm is "ml_dsa_65" or "ed25519". A file from before the
+	// post-quantum change has no value, which means "ed25519".
+	Algorithm string `json:"algorithm,omitempty"`
+	Seed      string `json:"seed"`
 }
 type Config struct {
 	URL, KeysFile, RPAddress, RPAPIKey, BrowserURL, SubjectDomain, CallbackURL, HomeAddress string
@@ -77,8 +80,15 @@ func New(cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	seed, _ := base64.StdEncoding.DecodeString(keys.Keys[0].Seed)
-	private := ed25519.NewKeyFromSeed(seed)
+	signer, _, err := keys.Keys[0].Signer()
+	if err != nil {
+		return nil, err
+	}
+	// The catalystcal client library signs its sessions with Ed25519 only.
+	if signer.Algorithm != lk.KeyAlgorithmEd25519 {
+		return nil, errors.New("the catalystcal client does not support post-quantum application keys yet")
+	}
+	private := ed25519.NewKeyFromSeed(signer.PrivateKeyBytes)
 	home, err := rp.NewPinnedRpcTransport(rp.PinnedRpcTransportOptions{TCPAddress: cfg.HomeAddress, Fingerprints: cfg.HomeFingerprints, APIKey: "application-signature"})
 	if err != nil {
 		return nil, fmt.Errorf("calendar home domain: %w", err)
@@ -88,7 +98,7 @@ func New(cfg Config) (*Client, error) {
 		return nil, err
 	}
 	app := cal.NewAppSession(cfg.URL, &cal.AppSigner{Application: keys.Application, InstanceID: keys.InstanceID, KeyID: keys.Keys[0].KeyID, Key: private})
-	return &Client{Config: cfg, Keys: keys, RP: transport, Home: home, App: cal.NewHTTPTransport(cfg.URL, app), signer: rp.NewApplicationGranteeSigner(keys.InstanceID, rp.ApplicationSigner{KeyID: keys.Keys[0].KeyID, Algorithm: lk.KeyAlgorithmEd25519, PrivateKeyBytes: private.Seed()}), resolver: rp.NewCachedResolver(transport, rp.CachedResolverOptions{})}, nil
+	return &Client{Config: cfg, Keys: keys, RP: transport, Home: home, App: cal.NewHTTPTransport(cfg.URL, app), signer: rp.NewApplicationGranteeSigner(keys.InstanceID, signer), resolver: rp.NewCachedResolver(transport, rp.CachedResolverOptions{})}, nil
 }
 func (c *Client) grantee() lk.GranteeRef {
 	a := c.Keys.Application

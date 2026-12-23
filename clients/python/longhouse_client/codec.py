@@ -1585,13 +1585,19 @@ BeginBrowserLoginRequest.from_cbor = staticmethod(_begin_browser_login_request_f
 
 def _encode_begin_browser_login_response_value(v: "BeginBrowserLoginResponse") -> Dict[Any, Any]:
     csil_m: Dict[Any, Any] = {}
-    csil_m["redirect_url"] = v.redirect_url
+    csil_x = v.username
+    if csil_x is not None:
+        csil_m["username"] = csil_x
+    csil_m["action_url"] = v.action_url
+    csil_m["signed_request"] = v.signed_request
     return csil_m
 
 def _decode_begin_browser_login_response_value(tree: Any) -> "BeginBrowserLoginResponse":
     tree = _CsilMap(_csil_expect_map(tree))
     return BeginBrowserLoginResponse(
-        redirect_url=_csil_expect_text(tree["redirect_url"]),
+        action_url=_csil_expect_text(tree["action_url"]),
+        signed_request=_csil_expect_text(tree["signed_request"]),
+        username=(None if tree.get("username") is None else _csil_expect_text(tree["username"])),
     )
 
 

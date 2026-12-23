@@ -47,9 +47,6 @@ data:
   {{- if .Values.linkkeysRp.tcpFingerprints }}
   LONGHOUSE_LINKKEYS_TCP_FINGERPRINTS: {{ .Values.linkkeysRp.tcpFingerprints | quote }}
   {{- end }}
-  {{- if .Values.linkkeysRp.tcpAllowInsecure }}
-  LONGHOUSE_LINKKEYS_TCP_ALLOW_INSECURE: "true"
-  {{- end }}
   {{- if .Values.linkkeysRp.applicationId }}
   LONGHOUSE_LINKKEYS_APPLICATION_ID: {{ .Values.linkkeysRp.applicationId | quote }}
   {{- end }}

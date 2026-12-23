@@ -47,7 +47,7 @@ server:
   # /auth/start refuses with 500 if any of these is empty.
   linkkeysIdpUrl: "https://linkkeys.todandlorna.com"
   linkkeysIdpDomain: "todandlorna.com"
-  appCallbackUrl: "https://longhouse.todandlorna.com/auth/callback"
+  appCallbackUrl: "https://longhouse.todandlorna.com/api/v1/auth/callback"
 
 gateway:
   httpRoute:

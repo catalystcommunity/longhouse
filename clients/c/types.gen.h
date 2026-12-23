@@ -566,7 +566,9 @@ typedef struct BeginBrowserLoginRequest {
 
 /* BeginBrowserLoginResponse is a structured data type. */
 typedef struct BeginBrowserLoginResponse {
-    char *redirect_url;
+    char *action_url;
+    char *signed_request;
+    char *username;
 } BeginBrowserLoginResponse;
 
 /* CompleteRequest is a structured data type. */

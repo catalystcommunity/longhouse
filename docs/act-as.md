@@ -107,7 +107,7 @@ grant on the user's LinkKeys account page to stop the application's access.
 
 The todandlorna and catalystsquad release jobs use their existing LinkKeys
 accounts. Application signing keys were enrolled under those accounts on
-2026-11-09. Each deployment has three distinct Ed25519 keys.
+2026-11-09. Each deployment has three distinct signing keys.
 
 | Deployment | Existing account | Reactorcide secret reference |
 | --- | --- | --- |
@@ -128,8 +128,7 @@ values.
 
 The server uses its existing RP API key, TCP configuration, and DNS discovery.
 The act-as adapter does not require separate RP addresses or fingerprints.
-It requires pinned TLS even if browser login permits an insecure development
-connection. It renews application attestations at startup and every six hours.
+The server must prove a pinned domain key. The adapter renews application attestations at startup and every six hours.
 Renewal uses application signatures and does not need the account API key.
 
 Use the same application ID for login and act-as. Linkkeys v0.16.11
@@ -165,7 +164,33 @@ The helper reads `~/.reactorcide-pass` and obtains the coordinator credential
 from `reactorcide/k8s:api_token`. It sends secret values through stdin or
 protected temporary files. It does not print them. It accepts optional
 `--todandlorna-tcp-addr` and `--catalystsquad-tcp-addr` arguments for a local
-port-forward. TLS fingerprints still come from domain DNS.
+port-forward. Key fingerprints still come from domain DNS.
+
+### Move the keys to ML-DSA-65
+
+LinkKeys refuses Ed25519 signatures after 2027-01-21. Move the application
+keys before that date. After it, the instance needs a new registration.
+
+1. Upgrade the LinkKeys server of the home domain to the post-quantum release.
+2. Run the provisioning script above. It makes three ML-DSA-65 keys and saves
+   the old and the new keys in both secret stores. Then it enrolls the new keys
+   with the old keys, revokes the old keys, and saves only the new keys.
+3. Deploy Longhouse immediately. A running api that has the old keys cannot
+   sign act-as scope sets after the revocation.
+
+If the script stops, run it again. It continues with the same keys. The
+deployment script refuses a key file that contains old and new keys together.
+
+For a key file that you manage, run `prepare-migration`, store the file, run
+`migrate`, then store the file again:
+
+```sh
+longhouse application-keys --action=prepare-migration --file=/secure/longhouse-keys.json
+longhouse application-keys --action=migrate --file=/secure/longhouse-keys.json
+```
+
+Each key in the file has an `algorithm` value. A key without this value is an
+Ed25519 key.
 
 ### Other deployments
 

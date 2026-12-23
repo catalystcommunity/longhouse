@@ -2413,14 +2413,23 @@ extension BeginBrowserLoginResponse {
   /// The CBOR value tree for this record (deep, canonical key order).
   public func toCborValue() throws -> CsilCborValue {
     var csilEntries: [(CsilCborValue, CsilCborValue)] = []
-    csilEntries.append((.text("redirect_url"), .text(self.redirectUrl)))
+    if let csilV = self.username { csilEntries.append((.text("username"), .text(csilV))) }
+    csilEntries.append((.text("action_url"), .text(self.actionUrl)))
+    csilEntries.append((.text("signed_request"), .text(self.signedRequest)))
     return .map(csilEntries)
   }
 
   /// Reconstruct this record from a decoded CBOR value tree.
   public init(cborValue: CsilCborValue) throws {
-    let redirectUrl = try CsilCbor.asText(try CsilCbor.require(cborValue, "redirect_url"))
-    self.init(redirectUrl: redirectUrl)
+    let actionUrl = try CsilCbor.asText(try CsilCbor.require(cborValue, "action_url"))
+    let signedRequest = try CsilCbor.asText(try CsilCbor.require(cborValue, "signed_request"))
+    let username: String? =
+      if let csilV = CsilCbor.mapGet(cborValue, "username") {
+        try CsilCbor.asText(csilV)
+      } else {
+        nil
+      }
+    self.init(actionUrl: actionUrl, signedRequest: signedRequest, username: username)
   }
 
   /// Encode this record to canonical CSIL CBOR bytes.

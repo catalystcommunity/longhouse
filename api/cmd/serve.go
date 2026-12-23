@@ -3,11 +3,15 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
+	rp "github.com/catalystcommunity/linkkeys/sdks/regular-rp/go"
 	calendarbridge "github.com/catalystcommunity/longhouse/api/internal/calendar"
 	"github.com/catalystcommunity/longhouse/api/internal/config"
 	"github.com/catalystcommunity/longhouse/api/internal/csil"
@@ -96,11 +100,12 @@ func Serve(flags map[string]string) error {
 }
 
 // buildHTTPHandler assembles the public HTTP surface. Every CSIL op rides the
-// single carrier at POST /csil/v1/rpc; three plain-HTTP endpoints sit outside it
+// single carrier at POST /csil/v1/rpc; four plain-HTTP endpoints sit outside it
 // because they can't fit the RPC POST pattern:
 //
 //	GET /api/health              — k8s probe, always 200 ok.
-//	GET /api/v1/auth/start       — browser navigation that 302s to the IDP.
+//	GET /api/v1/auth/start       — browser page that posts the login to the IDP.
+//	POST /api/v1/auth/callback   — form POST from the IDP; completes the login.
 //	GET /api/v1/avatars/{member} — image bytes for an <img> src.
 func buildHTTPHandler() (http.Handler, error) {
 	return buildHTTPHandlerWithContext(context.Background())
@@ -170,6 +175,7 @@ func buildHTTPHandlerWithContext(workerCtx context.Context) (http.Handler, error
 	mux.HandleFunc("GET /api/health", healthHandler)
 	if authSvc != nil && authSvc.IDPURL != "" && authSvc.CallbackURL != "" {
 		mux.Handle("GET /api/v1/auth/start", browserAuthStartHandler(authSvc))
+		mux.Handle("POST /api/v1/auth/callback", browserAuthCallbackHandler(authSvc))
 	} else {
 		mux.Handle("GET /api/v1/auth/start", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, "browser login is not configured on this server", http.StatusInternalServerError)
@@ -202,8 +208,8 @@ func buildHTTPHandlerWithContext(workerCtx context.Context) (http.Handler, error
 }
 
 // browserAuthStartHandler kicks off the linkkeys assertion exchange. The RP
-// signs an auth request bound to the SPA's callback URL, then we 302 the
-// browser to the IDP authorize page. The nonce round-trips inside the
+// signs an auth request bound to our callback URL, then a small page posts it
+// to the IDP authorize page (it is too large for a URL). The nonce round-trips inside the
 // assertion and is re-checked at AuthService.Complete.
 func browserAuthStartHandler(s *csilservices.AuthService) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -221,9 +227,52 @@ func browserAuthStartHandler(s *csilservices.AuthService) http.Handler {
 		for _, cookie := range csilrpc.QueuedCookies(ctx) {
 			http.SetCookie(w, cookie)
 		}
+		form := rp.BrowserForm{Action: result.ActionUrl, Fields: url.Values{"signed_request": {result.SignedRequest}}}
+		if result.Username != nil {
+			form.Fields.Set("username", *result.Username)
+		}
 		w.Header().Set("Cache-Control", "no-store")
-		http.Redirect(w, r, result.RedirectUrl, http.StatusFound)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, form.HTML())
 	})
+}
+
+// browserAuthCallbackHandler receives the sealed token as a form POST from the
+// IDP and completes the login. The browser session cookie then holds the
+// sign-in. The SPA page /auth/callback trades it for a bearer, so no token is
+// ever in a URL. On failure the page gets a reason code, never error text.
+func browserAuthCallbackHandler(s *csilservices.AuthService) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		token, err := rp.CallbackEncryptedToken(r)
+		if err != nil {
+			http.Redirect(w, r, "/auth/callback?error=token", http.StatusSeeOther)
+			return
+		}
+		ctx := csilrpc.WithHTTPRequest(r.Context(), r)
+		_, err = s.Complete(ctx, csil.CompleteRequest{EncryptedToken: token})
+		for _, cookie := range csilrpc.QueuedCookies(ctx) {
+			http.SetCookie(w, cookie)
+		}
+		target := "/auth/callback"
+		if err != nil {
+			target += "?error=" + callbackErrorCode(err)
+		}
+		http.Redirect(w, r, target, http.StatusSeeOther)
+	})
+}
+
+func callbackErrorCode(err error) string {
+	var serviceErr *csilrpc.Error
+	if errors.As(err, &serviceErr) {
+		switch serviceErr.Code {
+		case http.StatusUnauthorized:
+			return "rejected"
+		case http.StatusForbidden:
+			return "domain"
+		}
+	}
+	return "service"
 }
 
 func healthHandler(w http.ResponseWriter, _ *http.Request) {
@@ -301,7 +350,6 @@ func buildPKIClient() csilservices.PKIClient {
 			APIKey:       config.LinkkeysPKIAPIKey,
 			Addr:         config.LinkkeysTCPAddr,
 			Fingerprints: fps,
-			Insecure:     config.LinkkeysTCPAllowInsecure,
 
 			ApplicationID:   loginApplicationID(),
 			RequestedClaims: linkkeys.LonghouseClaimRequest(),

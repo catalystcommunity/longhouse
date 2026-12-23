@@ -43,8 +43,8 @@ server:
   initialHouseName: ""
 
   # Auth config — required for the browser login flow.
-  appCallbackUrl: ""      # full https://.../auth/callback URL the IDP redirects users back to (the SPA's route)
-  linkkeysIdpUrl: ""      # IDP base URL — the /auth/start endpoint 302s to <this>/auth/authorize
+  appCallbackUrl: ""      # full https://.../api/v1/auth/callback URL that receives the form POST from the IDP
+  linkkeysIdpUrl: ""      # IDP base URL — the /auth/start page posts to <this>/auth/authorize
   linkkeysIdpDomain: ""   # IDP identity domain — checked against the assertion's `domain` and `audience`
   bearerTTLSeconds: 43200
   refreshTokenTTLSeconds: 2592000
@@ -98,12 +98,10 @@ linkkeysRp:
   # Explicit host:port for the CSIL-RPC/TCP endpoint. Leave empty to discover
   # it from DNS (_linkkeys_apis.<idpDomain> TXT). Port defaults to 4987.
   tcpAddr: ""
-  # Comma-separated pinned server-cert fingerprints (SHA-256 hex of the SPKI
-  # public key). Leave empty to discover from DNS (_linkkeys.<idpDomain> TXT).
+  # Comma-separated fp= values of the server domain's signing keys. Leave empty
+  # to discover them from DNS (_linkkeys.<idpDomain> TXT). DNS values follow a
+  # key change automatically. Explicit values do not.
   tcpFingerprints: ""
-  # Skip server-cert fingerprint pinning. Dev clusters with self-signed certs
-  # only — never in prod.
-  tcpAllowInsecure: false
   # Expected application ID in a verified login assertion. If empty, use
   # the act-as key file ID, or "longhouse" if there is no file.
   applicationId: ""

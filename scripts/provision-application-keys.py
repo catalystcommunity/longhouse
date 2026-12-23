@@ -82,9 +82,11 @@ def provision(args):
             expected = {"subject_domain": domain, "subject_user_id": expected_user, "application_id": "longhouse"}
             if keys["application"] != expected or keys["instance_id"] != f"longhouse-{name}-1":
                 raise RuntimeError(f"{name}: stored keys name a different application")
+            classical = [key for key in keys["keys"] if key.get("algorithm", "ed25519") == "ed25519"]
             seeds = {key["seed"] for key in keys["keys"]}
-            if len(seeds) != 3 or (previous is not None and seeds.intersection(previous)):
-                raise RuntimeError("Each deployment must have three different signing keys")
+            # A stopped migration leaves the old and the new keys in the file.
+            if (len(seeds) != 3 and not classical) or len(seeds) != len(keys["keys"]) or (previous is not None and seeds.intersection(previous)):
+                raise RuntimeError("Each deployment must have its own signing keys")
             previous = seeds
             # Save recoverable copies before enrollment. A retry reuses them.
             for environment, existing in zip((local, remote), found):
@@ -93,6 +95,21 @@ def provision(args):
                 if json.loads(secret(environment, "get", "application_keys")) != keys:
                     raise RuntimeError(f"{name}: secret read-back did not match")
             print(f"{name}: application keys verified in local and production secret stores", flush=True)
+            if classical:
+                def store():
+                    data = keyfile.read_bytes()
+                    for environment in (local, remote):
+                        secret(environment, "set", "application_keys", data=data)
+                        if json.loads(secret(environment, "get", "application_keys")) != json.loads(data):
+                            raise RuntimeError(f"{name}: secret read-back did not match")
+
+                # Store the new keys before the home domain accepts one.
+                run(command + ["--action=prepare-migration", f"--file={keyfile}"], stage=f"{name}: make ML-DSA keys")
+                store()
+                run(command + ["--action=migrate", f"--file={keyfile}"] + connection[1:],
+                    stage=f"{name}: migrate application keys")
+                store()
+                print(f"{name}: application keys moved to ML-DSA-65", flush=True)
             run(command + ["--action=ensure", f"--file={keyfile}",
                            "--account-api-key-file=/dev/stdin"] + connection,
                 data=credential, stage=f"{name}: enroll or renew application keys")

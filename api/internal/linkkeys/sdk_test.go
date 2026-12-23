@@ -8,13 +8,8 @@ import (
 	lk "github.com/catalystcommunity/linkkeys/sdks/regular-rp/go/generated"
 )
 
-func TestPinnedSDKTransportUsesExistingTLSIdentity(t *testing.T) {
-	_, cert, parsed := newTestCert(t)
-	pin, err := spkiFingerprint(parsed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	address := startTestRPCServer(t, cert, func(req *transport.RpcRequest) transport.HandlerOutcome {
+func TestPinnedSDKTransportRequiresPinnedDomainKey(t *testing.T) {
+	address, pin := startTestRPCServer(t, func(req *transport.RpcRequest) transport.HandlerOutcome {
 		if req.Service != "Account" || req.Op != "get-my-info" || req.Auth == nil || *req.Auth != "test-api-key" {
 			t.Error("wrong service or credential")
 		}
@@ -36,7 +31,7 @@ func TestPinnedSDKTransportUsesExistingTLSIdentity(t *testing.T) {
 		info, err := lk.NewAccountClient(client).GetMyInfo(context.Background(), lk.EmptyRequest{})
 		if badPin {
 			if err == nil {
-				t.Fatal("incorrect TLS pin accepted")
+				t.Fatal("incorrect pin accepted")
 			}
 			continue
 		}
@@ -44,7 +39,7 @@ func TestPinnedSDKTransportUsesExistingTLSIdentity(t *testing.T) {
 			t.Fatalf("account lookup: %v", err)
 		}
 	}
-	if _, err := NewPinnedTransport(TCPConfig{Insecure: true}); err == nil {
-		t.Fatal("insecure application transport accepted")
+	if _, err := NewPinnedTransport(TCPConfig{Addr: address}); err == nil {
+		t.Fatal("transport without pins accepted")
 	}
 }

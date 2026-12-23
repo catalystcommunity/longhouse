@@ -119,12 +119,28 @@ at least one house. Longhouse reads the `https=` address from the domain's
 invalid, or if the lookup fails. It sends the local username to the IDP as
 the `username` form value.
 
+The signed request and the sealed token are too large for a URL. The browser
+sends both as form posts. The IDP posts the token to
+`/api/v1/auth/callback`. Set `LONGHOUSE_APP_CALLBACK_URL` to this path on the
+web hostname. The api completes the sign-in, sets the session cookie, and
+sends the browser to the `/auth/callback` page. That page gets a bearer with
+`AuthService.ResumeSession`.
+
 A signed, httpOnly `longhouse_login` cookie binds the domain and nonce to
 the browser for ten minutes. The callback checks this cookie, current domain
 trust, the assertion domain, nonce, and RP audience. Sign-in does not select
 a house. The verified identity gets its active memberships across houses.
 An unfinished sign-in from an older server version must start again after
 this update.
+
+The cookie is `SameSite=None; Secure`, because the callback is a cross-site
+post. Browsers accept it on `http://localhost`.
+
+The api authenticates the LinkKeys TCP server with a channel binding proof.
+The key of the proof must be in the `fp=` list of the domain's DNS record. The
+api reads this list again every five minutes, so it follows a key change.
+Values in `LONGHOUSE_LINKKEYS_TCP_FINGERPRINTS` replace the DNS list. You must
+change them manually when the domain keys change. There is no insecure mode.
 
 The UI version comes from the release image's Git tag during CI builds.
 CI passes it through the `LONGHOUSE_APP_VERSION` Docker build argument.

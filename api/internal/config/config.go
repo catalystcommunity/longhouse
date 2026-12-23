@@ -49,11 +49,9 @@ var (
 	// TCP transport knobs (used only when LinkkeysTransport == "tcp"). Addr
 	// and Fingerprints are optional overrides; when empty they're discovered
 	// from DNS off LinkkeysIDPDomain (the _linkkeys_apis / _linkkeys TXT
-	// records). AllowInsecure skips server-cert fingerprint pinning — dev
-	// clusters with self-signed certs only.
-	LinkkeysTCPAddr          = getEnvOrDefault("LONGHOUSE_LINKKEYS_TCP_ADDR", "")
-	LinkkeysTCPFingerprints  = getEnvOrDefault("LONGHOUSE_LINKKEYS_TCP_FINGERPRINTS", "")
-	LinkkeysTCPAllowInsecure = getEnvOrDefault("LONGHOUSE_LINKKEYS_TCP_ALLOW_INSECURE", "") == "true"
+	// records). The server must always prove a pinned key.
+	LinkkeysTCPAddr         = getEnvOrDefault("LONGHOUSE_LINKKEYS_TCP_ADDR", "")
+	LinkkeysTCPFingerprints = getEnvOrDefault("LONGHOUSE_LINKKEYS_TCP_FINGERPRINTS", "")
 
 	// LinkkeysApplicationID is the expected ID in a verified login assertion.
 	// Default to the act-as key file ID, then "longhouse".

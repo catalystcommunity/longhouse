@@ -54,7 +54,7 @@ server:
   # /auth/start refuses with 500 if any of these is empty.
   linkkeysIdpUrl: "https://linkkeys.catalystsquad.com"
   linkkeysIdpDomain: "catalystsquad.com"
-  appCallbackUrl: "https://longhouse.catalystsquad.com/auth/callback"
+  appCallbackUrl: "https://longhouse.catalystsquad.com/api/v1/auth/callback"
 
 gateway:
   httpRoute:

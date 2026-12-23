@@ -11,6 +11,7 @@ package csilservices
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -124,8 +125,16 @@ func (s *AuthService) startBrowserSession(ctx context.Context, domain, userID, d
 		return sessionRef{}, lifetime, nil
 	}
 	now := time.Now().UTC()
+	var oldHash []byte
+	if previous := csilrpc.RequestCookie(ctx, previousSessionCookie); previous != "" {
+		oldHash, _ = base64.RawURLEncoding.DecodeString(previous)
+		setCallbackCookie(ctx, previousSessionCookie, "", -1)
+	}
 	if old := csilrpc.RequestCookie(ctx, browserSessionCookie); old != "" {
-		if _, err := s.Store.RevokeBrowserSessionByToken(ctx, hashSecret(old), now); err != nil &&
+		oldHash = hashSecret(old)
+	}
+	if len(oldHash) > 0 {
+		if _, err := s.Store.RevokeBrowserSessionByToken(ctx, oldHash, now); err != nil &&
 			!errors.Is(err, store.ErrCliSessionInvalid) {
 			log.WithError(err).Warn("auth: revoke previous browser session failed (continuing)")
 		}

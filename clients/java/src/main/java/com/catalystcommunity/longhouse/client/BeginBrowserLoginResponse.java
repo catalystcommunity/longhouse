@@ -3,6 +3,8 @@
 package com.catalystcommunity.longhouse.client;
 
 public record BeginBrowserLoginResponse(
-    String redirectUrl /* wire: "redirect_url" */
+    String actionUrl /* wire: "action_url" */,
+    String signedRequest /* wire: "signed_request" */,
+    String username /* wire: "username" */
 ) {
 }

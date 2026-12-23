@@ -71,6 +71,20 @@ export function resumeSession(): Promise<boolean> {
   return inFlight;
 }
 
+/** Finish a browser sign-in. The api put the new session in the cookie before
+ *  it sent the browser here. Unlike resumeSession, this never keeps an older
+ *  bearer: a failure must not leave the previous person signed in. */
+export function completeBrowserLogin(): Promise<void> {
+  return withResumeLock(async () => {
+    resuming = true;
+    try {
+      await finishLogin(await authClient.resumeSession({}));
+    } finally {
+      resuming = false;
+    }
+  });
+}
+
 async function resumeLocked(): Promise<boolean> {
   resuming = true;
   try {

@@ -13,7 +13,7 @@ shared repository — then depend on it alongside the transport library:
 
 ```kotlin
 dependencies {
-    implementation("com.catalystcommunity.longhouse.client:longhouse-client:0.16.3")
+    implementation("com.catalystcommunity.longhouse.client:longhouse-client:0.16.6")
     implementation("community.catalyst.csilgen:csilgen-transport:0.1.0")
 }
 ```

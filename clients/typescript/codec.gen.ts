@@ -1376,14 +1376,18 @@ export function fromBeginBrowserLoginRequestCbor(bytes: Uint8Array): BeginBrowse
 
 export function toBeginBrowserLoginResponseCborValue(v: BeginBrowserLoginResponse): CborValue {
   const csilMap = new Map<CborValue, CborValue>();
-  csilMap.set("redirect_url", v.redirectUrl);
+  if (v.username !== undefined) csilMap.set("username", v.username);
+  csilMap.set("action_url", v.actionUrl);
+  csilMap.set("signed_request", v.signedRequest);
   return csilMap;
 }
 
 export function fromBeginBrowserLoginResponseCborValue(value: CborValue): BeginBrowserLoginResponse {
   asMap(value);
   return {
-    redirectUrl: asString(requireKey(value, "redirect_url")),
+    actionUrl: asString(requireKey(value, "action_url")),
+    signedRequest: asString(requireKey(value, "signed_request")),
+    username: ((csilV: CborValue | undefined) => csilV === undefined ? undefined : asString(csilV))(mapGet(value, "username")),
   };
 }
 

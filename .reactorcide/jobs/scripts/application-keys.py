@@ -23,6 +23,8 @@ def main():
     seeds, ids = set(), set()
     for key in keys["keys"]:
         seed = base64.b64decode(key["seed"], validate=True)
+        if key.get("algorithm", "ed25519") not in ("ed25519", "ml_dsa_65"):
+            raise ValueError("application key algorithm is unknown")
         if len(seed) != 32 or not key["key_id"] or seed in seeds or key["key_id"] in ids:
             raise ValueError("application keys are invalid or repeated")
         seeds.add(seed)

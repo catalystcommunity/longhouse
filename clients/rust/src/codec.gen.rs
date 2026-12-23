@@ -2968,8 +2968,15 @@ pub fn decode_begin_browser_login_request(
 fn csil_enc_begin_browser_login_response(
     csil_v: &BeginBrowserLoginResponse,
 ) -> Result<CsilCborValue, CsilCborError> {
-    let mut csil_entries: Vec<(CsilCborValue, CsilCborValue)> = Vec::with_capacity(1);
-    csil_entries.push((cbor_text("redirect_url"), cbor_text(&csil_v.redirect_url)));
+    let mut csil_entries: Vec<(CsilCborValue, CsilCborValue)> = Vec::with_capacity(3);
+    if let Some(csil_inner) = &csil_v.username {
+        csil_entries.push((cbor_text("username"), cbor_text(csil_inner)));
+    }
+    csil_entries.push((cbor_text("action_url"), cbor_text(&csil_v.action_url)));
+    csil_entries.push((
+        cbor_text("signed_request"),
+        cbor_text(&csil_v.signed_request),
+    ));
     Ok(CsilCborValue::Map(csil_entries))
 }
 
@@ -2978,12 +2985,28 @@ fn csil_dec_begin_browser_login_response(
     csil_root: &CsilCborValue,
 ) -> Result<BeginBrowserLoginResponse, CsilCborError> {
     cbor_check_record(csil_root)?;
-    let redirect_url = {
-        let csil_field = cbor_require(csil_root, "redirect_url")?;
+    let action_url = {
+        let csil_field = cbor_require(csil_root, "action_url")?;
         let csil_decode = cbor_as_text;
         csil_decode(csil_field)?
     };
-    Ok(BeginBrowserLoginResponse { redirect_url })
+    let signed_request = {
+        let csil_field = cbor_require(csil_root, "signed_request")?;
+        let csil_decode = cbor_as_text;
+        csil_decode(csil_field)?
+    };
+    let username = match cbor_map_get(csil_root, "username") {
+        Some(csil_field) => {
+            let csil_decode = cbor_as_text;
+            Some(csil_decode(csil_field)?)
+        }
+        None => None,
+    };
+    Ok(BeginBrowserLoginResponse {
+        action_url,
+        signed_request,
+        username,
+    })
 }
 
 /// Encode a BeginBrowserLoginResponse to canonical CSIL CBOR bytes.

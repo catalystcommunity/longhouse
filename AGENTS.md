@@ -12,8 +12,9 @@ membership model.
   (`api/internal/csil`, e.g. `TaskService`) via a small `csilrpc.Route[Req,Resp]`
   adapter backed by the generated per-op codec; the dispatcher (`csilrpc`) adds
   only bearer auth, audit, and the `ServiceError` arm. Service implementations
-  live in `api/internal/csilservices`. Three extra non-RPC routes: `GET
-  /api/v1/auth/start` (302 to linkkeys for the browser flow), `GET
+  live in `api/internal/csilservices`. Four extra non-RPC routes: `GET
+  /api/v1/auth/start` (page that posts the login to linkkeys), `POST
+  /api/v1/auth/callback` (form POST from linkkeys, completes the login), `GET
   /api/v1/avatars/{member}` (cached avatar bytes for an `<img>` src, bearer
   authenticated), and `GET /api/health` for k8s probes. No REST.
 - **webapp/**: Zest + TypeScript + Vite SPA (the web frontend). Talks to the api through

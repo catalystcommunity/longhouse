@@ -2,13 +2,14 @@ package csilservices
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
+	rp "github.com/catalystcommunity/linkkeys/sdks/regular-rp/go"
 	"github.com/catalystcommunity/longhouse/api/internal/auth"
 	"github.com/catalystcommunity/longhouse/api/internal/csil"
 	"github.com/catalystcommunity/longhouse/api/internal/csilrpc"
@@ -17,6 +18,11 @@ import (
 )
 
 const browserLoginCookie = "longhouse_login"
+
+// previousSessionCookie holds the hash of the session that a new sign-in
+// replaces. The session cookie is SameSite=Strict, so the browser does not send
+// it with the IDP's cross-site callback. The hash cannot resume a session.
+const previousSessionCookie = "longhouse_previous_session"
 
 func (s *AuthService) checkLoginDomain(ctx context.Context, domain string) error {
 	if strings.EqualFold(domain, s.IDPDomain) {
@@ -78,17 +84,29 @@ func (s *AuthService) BeginBrowserLogin(ctx context.Context, req csil.BeginBrows
 		log.WithError(err).Error("auth: browser sign-request failed")
 		return empty, csilrpc.NewError(502, "could not reach the identity service; try again")
 	}
-	q := url.Values{"signed_request": {signed}}
-	if username != "" {
-		q.Set("username", username)
+	form, err := rp.AuthorizeForm(endpoint, signed, username)
+	if err != nil {
+		log.WithError(err).Error("auth: browser login form failed")
+		return empty, csilrpc.Internal("could not start sign-in")
 	}
-	s.setLoginCookie(ctx, auth.BrowserLoginState(s.JWTSecret, domain, nonce), int(auth.NonceTTL/time.Second))
-	return csil.BeginBrowserLoginResponse{RedirectUrl: strings.TrimRight(endpoint, "/") + "/auth/authorize?" + q.Encode()}, nil
+	maxAge := int(auth.NonceTTL / time.Second)
+	setCallbackCookie(ctx, browserLoginCookie, auth.BrowserLoginState(s.JWTSecret, domain, nonce), maxAge)
+	if old := csilrpc.RequestCookie(ctx, browserSessionCookie); old != "" {
+		setCallbackCookie(ctx, previousSessionCookie, base64.RawURLEncoding.EncodeToString(hashSecret(old)), maxAge)
+	}
+	resp := csil.BeginBrowserLoginResponse{ActionUrl: form.Action, SignedRequest: signed}
+	if username != "" {
+		resp.Username = &username
+	}
+	return resp, nil
 }
 
-func (s *AuthService) setLoginCookie(ctx context.Context, state string, maxAge int) {
+// setCallbackCookie sets a cookie that the IDP callback reads. The IDP returns with a cross-site
+// POST, and browsers send only SameSite=None cookies with it. SameSite=None
+// requires Secure. Browsers accept Secure cookies on http://localhost.
+func setCallbackCookie(ctx context.Context, name, value string, maxAge int) {
 	csilrpc.SetCookie(ctx, &http.Cookie{
-		Name: browserLoginCookie, Value: state, Path: "/api", MaxAge: maxAge,
-		HttpOnly: true, Secure: strings.HasPrefix(s.CallbackURL, "https://"), SameSite: http.SameSiteLaxMode,
+		Name: name, Value: value, Path: "/api", MaxAge: maxAge,
+		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
 	})
 }
