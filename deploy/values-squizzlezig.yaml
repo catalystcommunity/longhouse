@@ -10,7 +10,8 @@ linkkeysRp:
   transport: "tcp"
   url: "https://linkkeys.squizzlezig.com"
   tcpAddr: "linkkeys-squizzlezig.linkkeys-squizzlezig.svc.cluster.local:4987"
-  tcpFingerprints: "cf7c3e009cd8dce388159203e7c3f544dc30688b37d4c515b7fa6fa35dee7b96,33638deca938b21a54e672b329713366a31853db11d74bb566b62f154451664a,d03fe7d96b7be18b0394475968880dbd9b4e94689dbea67bc38a4fd29ea5fc5d"
+  # Old keys, then post-quantum keys. Remove the old keys after the DNS record has only new keys.
+  tcpFingerprints: "cf7c3e009cd8dce388159203e7c3f544dc30688b37d4c515b7fa6fa35dee7b96,33638deca938b21a54e672b329713366a31853db11d74bb566b62f154451664a,d03fe7d96b7be18b0394475968880dbd9b4e94689dbea67bc38a4fd29ea5fc5d,684b8749f24105699ebe17fff3c6a6480853ed4e4c79546c1f1c84d638da63c3,a8666fc1dbce2556631373b5e36da7725e0c6c4487637bb6b9567aaf64956325,35d4374f656cd3dd72b8d9a75af7a78ec73a909dd178dbf39efa87a616fe7cfe"
 
 database:
   url: ""
@@ -65,4 +66,5 @@ catalystcal:
   existingSecret: "longhouse-calendar"
   keysKey: "keys.json"
   homeTcpAddr: "linkkeys-squizzlezig.linkkeys-squizzlezig.svc.cluster.local:4987"
-  homeFingerprints: "cf7c3e009cd8dce388159203e7c3f544dc30688b37d4c515b7fa6fa35dee7b96,33638deca938b21a54e672b329713366a31853db11d74bb566b62f154451664a,d03fe7d96b7be18b0394475968880dbd9b4e94689dbea67bc38a4fd29ea5fc5d"
+  # Old keys, then post-quantum keys. Remove the old keys after the DNS record has only new keys.
+  homeFingerprints: "cf7c3e009cd8dce388159203e7c3f544dc30688b37d4c515b7fa6fa35dee7b96,33638deca938b21a54e672b329713366a31853db11d74bb566b62f154451664a,d03fe7d96b7be18b0394475968880dbd9b4e94689dbea67bc38a4fd29ea5fc5d,684b8749f24105699ebe17fff3c6a6480853ed4e4c79546c1f1c84d638da63c3,a8666fc1dbce2556631373b5e36da7725e0c6c4487637bb6b9567aaf64956325,35d4374f656cd3dd72b8d9a75af7a78ec73a909dd178dbf39efa87a616fe7cfe"
